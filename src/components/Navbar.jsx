@@ -1,21 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Search, Heart, LogIn, LogOut, ChevronDown, Sparkles, X, User } from 'lucide-react';
+import { Search, Heart, LogIn, LogOut, ChevronDown, Sparkles, X, User, Zap } from 'lucide-react';
 import { parseQuery, buildChips } from '../utils/nlpParser';
 import { useAuth } from '../context/AuthContext';
 
 const NAV_PLACEHOLDERS = [
-  'cheap biryani fast...',
-  'best pizza under 300...',
-  'top rated burger...',
-  'quick momos...',
-  'butter chicken deal...',
+  'cheap biryani fast delivery...',
+  'best pizza under ₹300...',
+  'top rated burger near me...',
+  'quick momos under ₹150...',
+  'butter chicken best deal...',
 ];
 
 function useRotatingPlaceholder(items, interval = 3000) {
   const [index, setIndex] = useState(0);
   const [fade,  setFade]  = useState(true);
-
   useEffect(() => {
     const tick = setInterval(() => {
       setFade(false);
@@ -23,7 +22,6 @@ function useRotatingPlaceholder(items, interval = 3000) {
     }, interval);
     return () => clearInterval(tick);
   }, [items.length, interval]);
-
   return { text: items[index], fade };
 }
 
@@ -88,16 +86,19 @@ export default function Navbar() {
 
         {/* Logo */}
         <div className="navbar-logo" onClick={() => navigate('/')} id="navbar-logo" role="button" tabIndex={0}>
-          <div className="logo-icon">🍽️</div>
-          <span>FoodCompare</span>
+          <div className="logo-icon">FC</div>
+          <div className="logo-text-wrap">
+            <span className="logo-name">Food Combo</span>
+            <span className="logo-sub">AI Food Engine</span>
+          </div>
         </div>
 
         {/* AI Search — hidden on home page */}
         {!isHome && (
           <div className={`navbar-search-wrap ${isFocused ? 'focused' : ''}`}>
             <form className="navbar-search" onSubmit={handleSearch}>
-              <Sparkles size={13} className="navbar-ai-icon" />
               <Search size={15} className="search-icon" />
+              <Sparkles size={11} className="navbar-ai-icon" />
 
               {!searchValue && !isFocused && (
                 <span
@@ -150,19 +151,13 @@ export default function Navbar() {
             <span className="nav-text">Saved</span>
           </button>
 
-          {/* ── Logged-out state ── */}
           {!user && (
-            <button
-              className="navbar-btn primary"
-              id="login-btn"
-              onClick={() => openAuth('login')}
-            >
+            <button className="navbar-btn primary" id="login-btn" onClick={() => openAuth('login')}>
               <LogIn size={16} />
               <span className="nav-text">Login</span>
             </button>
           )}
 
-          {/* ── Logged-in state: avatar + dropdown ── */}
           {user && (
             <div className="navbar-user-menu" ref={menuRef}>
               <button
@@ -172,12 +167,8 @@ export default function Navbar() {
                 aria-expanded={menuOpen}
                 aria-haspopup="true"
               >
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="navbar-avatar"
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
+                <img src={user.avatar} alt={user.name} className="navbar-avatar"
+                  onError={(e) => { e.target.style.display = 'none'; }} />
                 <span className="navbar-user-name nav-text">{user.name.split(' ')[0]}</span>
                 <ChevronDown size={14} className={`navbar-chevron ${menuOpen ? 'open' : ''}`} />
               </button>
@@ -191,24 +182,16 @@ export default function Navbar() {
                       <p className="navbar-dropdown-email">{user.email}</p>
                     </div>
                   </div>
-
                   <div className="navbar-dropdown-divider" />
-
                   <button className="navbar-dropdown-item" role="menuitem" onClick={() => setMenuOpen(false)}>
                     <User size={15} /> My Profile
                   </button>
                   <button className="navbar-dropdown-item" role="menuitem" onClick={() => setMenuOpen(false)}>
                     <Heart size={15} /> Saved Deals
                   </button>
-
                   <div className="navbar-dropdown-divider" />
-
-                  <button
-                    className="navbar-dropdown-item danger"
-                    role="menuitem"
-                    id="logout-btn"
-                    onClick={() => { logout(); setMenuOpen(false); }}
-                  >
+                  <button className="navbar-dropdown-item danger" role="menuitem" id="logout-btn"
+                    onClick={() => { logout(); setMenuOpen(false); }}>
                     <LogOut size={15} /> Sign Out
                   </button>
                 </div>

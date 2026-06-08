@@ -1,5 +1,5 @@
 // ===== API Service Layer =====
-// Centralized API calls with mock fallback for development
+// Centralized API calls with smart mock fallback for development
 //
 // In development, requests to /api are proxied by Vite to http://localhost:5000
 // (see vite.config.js server.proxy). This avoids CORS issues entirely.
@@ -9,7 +9,7 @@ const API_BASE = '/api';
 /**
  * Normalize API response to our internal card format.
  * API:      { item, restaurant, zomato: {price, rating, delivery_time}, swiggy: {...}, recommendation }
- * Internal: { id, restaurant, dish, image, isVeg, platforms: { zomato: {price, rating, time}, swiggy: {...} }, aiRecommendation }
+ * Internal: { id, restaurant, dish, image, isVeg, category, platforms: { zomato, swiggy }, aiRecommendation }
  */
 function normalizeResult(raw, index) {
   const zomato = raw.zomato || {};
@@ -17,25 +17,26 @@ function normalizeResult(raw, index) {
 
   const zPrice = zomato.price ?? 0;
   const sPrice = swiggy.price ?? 0;
-  const bestValue = zPrice <= sPrice ? 'zomato' : 'swiggy';
 
   return {
-    id: raw.id || index + 1,
+    id:         raw.id || index + 1,
     restaurant: raw.restaurant || 'Unknown Restaurant',
-    dish: raw.item || raw.dish || 'Food Item',
-    image: raw.image || `/images/${(raw.item || 'food').toLowerCase().replace(/\s+/g, '-')}.png`,
-    isVeg: raw.isVeg ?? false,
-    bestValue,
+    dish:       raw.item || raw.dish || 'Food Item',
+    category:   raw.category || 'Other',
+    image:      raw.image || `/images/${(raw.item || 'food').toLowerCase().replace(/\s+/g, '-')}.png`,
+    isVeg:      raw.isVeg ?? false,
     platforms: {
       zomato: {
-        price: zPrice,
-        rating: zomato.rating ?? 0,
-        time: zomato.delivery_time ?? zomato.time ?? 0,
+        price:    zPrice,
+        rating:   zomato.rating ?? 0,
+        time:     zomato.delivery_time ?? zomato.time ?? 0,
+        discount: zomato.discount ?? 0,
       },
       swiggy: {
-        price: sPrice,
-        rating: swiggy.rating ?? 0,
-        time: swiggy.delivery_time ?? swiggy.time ?? 0,
+        price:    sPrice,
+        rating:   swiggy.rating ?? 0,
+        time:     swiggy.delivery_time ?? swiggy.time ?? 0,
+        discount: swiggy.discount ?? 0,
       },
     },
     aiRecommendation:
@@ -43,6 +44,33 @@ function normalizeResult(raw, index) {
       raw.aiRecommendation ||
       `Compare prices: Zomato ₹${zPrice} vs Swiggy ₹${sPrice}.`,
   };
+}
+
+/**
+ * Smart mock search — filters the full 105-item dataset by:
+ *  - dish name (partial, case-insensitive)
+ *  - category  (e.g. "pizza", "burger", "momos")
+ *  - restaurant name
+ *
+ * Returns up to 20 results so the page doesn't feel overwhelming.
+ */
+async function mockSearch(query) {
+  const { searchResults } = await import('./data.js');
+  const q = query.toLowerCase().trim();
+
+  if (!q) return searchResults.slice(0, 20);
+
+  const filtered = searchResults.filter((item) => {
+    return (
+      item.dish.toLowerCase().includes(q)        ||
+      item.category.toLowerCase().includes(q)    ||
+      item.restaurant.toLowerCase().includes(q)
+    );
+  });
+
+  // If nothing matches directly, return a broader slice so the page
+  // never looks empty during demos.
+  return filtered.length > 0 ? filtered : searchResults.slice(0, 10);
 }
 
 /**
@@ -57,12 +85,11 @@ function normalizeResult(raw, index) {
  * @returns {{ results: object[], source: 'api' | 'mock' }}
  */
 export async function searchFood(query, signal) {
-  // Build the endpoint matching the backend spec
   const url = `${API_BASE}/food/search?query=${encodeURIComponent(query)}`;
 
   try {
     const res = await fetch(url, {
-      method: 'GET',
+      method:  'GET',
       headers: { 'Content-Type': 'application/json' },
       signal,
     });
@@ -73,7 +100,6 @@ export async function searchFood(query, signal) {
 
     const data = await res.json();
 
-    // Handle both array and { results: [...] } shaped responses
     const results = Array.isArray(data)
       ? data
       : Array.isArray(data.results)
@@ -82,18 +108,17 @@ export async function searchFood(query, signal) {
 
     return {
       results: results.map(normalizeResult),
-      source: 'api',
+      source:  'api',
     };
   } catch (err) {
-    // Do NOT fall back on intentional cancellation — let abort propagate
+    // Do NOT fall back on intentional cancellation
     if (err.name === 'AbortError') throw err;
 
     console.warn('[FoodCompare] API unavailable, falling back to mock data:', err.message);
 
-    // Fallback: dynamic import of local mock data
-    const { searchResults } = await import('./data.js');
+    const results = await mockSearch(query);
     return {
-      results: searchResults,
+      results,
       source: 'mock',
     };
   }

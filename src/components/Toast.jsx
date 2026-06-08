@@ -41,13 +41,14 @@ export function ToastProvider({ children }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`toast ${toast.exiting ? 'exiting' : ''}`}
+            className={`toast ${toast.type || 'success'} ${toast.exiting ? 'hiding' : ''}`}
           >
-            <div className={`toast-icon ${toast.type || 'success'}`}>
-              {toast.type === 'info' && <Info size={18} />}
-              {toast.type === 'warning' && <AlertTriangle size={18} />}
+            <div className="toast-icon">
+              {toast.type === 'info'    && <Info size={18} style={{ color: 'var(--info)' }} />}
+              {toast.type === 'warning' && <AlertTriangle size={18} style={{ color: 'var(--warning)' }} />}
+              {toast.type === 'error'   && <span style={{ fontSize: '1.1rem' }}>❌</span>}
               {(!toast.type || toast.type === 'success') && (
-                <CheckCircle size={18} />
+                <CheckCircle size={18} style={{ color: 'var(--primary)' }} />
               )}
             </div>
             <div className="toast-body">
@@ -59,10 +60,12 @@ export function ToastProvider({ children }) {
             <button
               className="toast-close"
               onClick={() => removeToast(toast.id)}
+              aria-label="Dismiss notification"
             >
               <X size={16} />
             </button>
           </div>
+
         ))}
       </div>
     </ToastContext.Provider>
